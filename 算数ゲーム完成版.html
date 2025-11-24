@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>たのしい さんすう ゲーム (最終調整版)</title>
+    <style>
+        /* (基本スタイル) */
+        body {
+            font-family: 'Hiragino Kaku Gothic Pro', 'メイリオ', sans-serif;
+            text-align: center;
+            background-color: #f0f4f8;
+            color: #333;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        .screen { display: none; padding: 20px; min-height: 10vh; box-sizing: border-box; }
+        .active { display: block; }
+        h1, h2 { color: #ff6347; margin-bottom: 20px; }
+        .button { padding: 12px 20px; margin: 5px; font-size: 1.2em; cursor: pointer; border: none; border-radius: 8px; box-shadow: 0 4px #999; transition: all 0.1s; }
+        .button:active { box-shadow: 0 0px #666; transform: translateY(4px); }
+        #home-screen .level-button { display: block; width: 80%; max-width: 300px; margin: 15px auto; background-color: #4682b4; color: white; font-weight: bold; }
+        #rank-display { background-color: #fffacd; padding: 10px; margin-bottom: 20px; border-radius: 10px; border: 2px solid #ffd700; }
+        
+        #current-points { font-size: 1.5em; margin-bottom: 10px; color: #3cb371; font-weight: bold; }
+        #question-area { font-size: 3em; margin: 30px 0; color: #1e90ff; font-weight: bold; }
+        
+        /* --- さくらんぼ計算・途中式のスタイル --- */
+        #sakuranbo-container { margin: 20px auto; max-width: 600px; }
+        .sakuranbo-row { display: flex; justify-content: center; align-items: flex-start; margin-bottom: 15px; }
+        .cherry-group { display: inline-block; margin: 0 10px; position: relative; }
+        .cherry-circle { 
+            width: 50px; 
+            height: 50px; 
+            border: 3px solid #ff6347; 
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 1.5em; 
+            font-weight: bold; 
+            margin: 0 auto 5px auto; 
+            background-color: #fff; 
+            cursor: pointer;
+        }
+        .cherry-circle.selected { border-color: #1e90ff; background-color: #e0f7fa; }
+        .cherry-circle.final { border-color: #ff4500; }
+        
+        /* 🍒 さくらんぼの配置調整 */
+        .cherry-sub-group-wrapper {
+            /* 分かれた数字の親要素 */
+            display: flex;
+            justify-content: center;
+            margin-top: 15px; 
+            padding-top: 10px;
+            border-top: 2px solid #333; 
+            position: relative;
+            transform: translateY(-5px);
+        }
+        .cherry-sub-group-wrapper::before {
+            content: '';
+            position: absolute;
+            top: -20px; 
+            left: 50%;
+            transform: translateX(-50%);
+            width: 2px;
+            height: 25px;
+            background-color: #333;
+        }
+        .cherry-sub-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0 5px;
+        }
+
+        /* 途中式入力欄のスタイル */
+        #mid-calc-area {
+            margin: 20px auto;
+            max-width: 400px;
+            border: 1px solid #ccc;
+            padding: 15px;
+            border-radius: 10px;
+            background-color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .calc-input-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+        .calc-input-field { 
+            padding: 8px 15px; 
+            margin: 0 5px; 
+            font-size: 1em; 
+            background-color: #fffacd; 
+            border: 1px solid #ffd700; 
+            border-radius: 5px; 
+            cursor: pointer;
+            min-width: 40px;
+            height: 30px;
+            line-height: 30px;
+            text-align: center;
+        }
+        .calc-input-field.selected {
+            background-color: #ffd700;
+            color: #333;
+            font-weight: bold;
+            border: 2px solid #ff4500;
+        }
+        .calc-placeholder {
+            margin: 0 5px; 
+            min-width: 40px; 
+            height: 30px; 
+            line-height: 30px;
+            border-bottom: 2px solid #333; 
+            text-align: center;
+            font-size: 1.2em;
+            color: #333;
+        }
+        
+        /* 選択肢ボタン */
+        #sakuranbo-options { 
+            display: grid; 
+            grid-template-columns: repeat(5, 1fr); 
+            gap: 5px; 
+            max-width: 350px; 
+            margin: 20px auto; 
+        }
+        .option-button { 
+            width: 100%; 
+            height: 50px; 
+            font-size: 1.2em; 
+            margin: 0;
+            background-color: #87cefa; 
+            color: white; 
+            border-radius: 5px;
+        }
+
+        /* テンキーエリア */
+        #keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            max-width: 300px;
+            margin: 20px auto;
+        }
+        .keypad-button {
+            background-color: #87cefa;
+            color: white;
+            font-size: 2em;
+        }
+        .keypad-button.action { background-color: #f4a460; }
+        .keypad-button.confirm { background-color: #4caf50; }
+        #answer-display {
+            border: 2px solid #333;
+            padding: 10px;
+            font-size: 2em;
+            min-height: 40px;
+            margin: 10px auto;
+            max-width: 300px;
+            border-radius: 5px;
+        }
+        #message-box { margin-top: 20px; font-size: 1.5em; font-weight: bold; min-height: 30px; }
+        .correct { color: #3cb371; }
+        .incorrect { color: #ff4500; }
+        
+        /* --- レベル3専用スタイル (10のまとまり) --- */
+        
+        /* 10のまとまりを囲む大きな枠 (レベル3用) */
+        #ten-group-wrapper {
+            position: relative;
+            display: flex;
+            align-items: flex-end; 
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        
+        /* 10の枠 */
+        .ten-box {
+            border: 3px dashed #00bfff; 
+            padding: 15px 10px;
+            border-radius: 15px;
+            position: absolute;
+            
+            /* 位置とサイズを再調整して 'n1' と 'saku-num1' を囲む */
+            width: 170px; 
+            height: 130px; 
+            top: 5px; 
+            left: 50%; 
+            transform: translate(-90%, 0); 
+            
+            /* 枠内に文字は入れず、::beforeで「10」を表示する */
+            display: block; 
+            background-color: rgba(224, 247, 250, 0.8);
+            z-index: 10;
+            pointer-events: none;
+        }
+        /* 枠の左上に「10」と表示する */
+        .ten-box::before {
+            content: "10";
+            position: absolute;
+            top: 5px; 
+            left: 10px; 
+            font-size: 1.5em; 
+            color: #00bfff;
+            font-weight: bold;
+        }
+
+        /* N1とN2の配置 */
+        #n1-container {
+            font-size: 3em;
+            font-weight: bold;
+            color: #ff4500;
+            margin-right: 5px;
+            z-index: 20;
+        }
+        #n2-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-left: 5px;
+            z-index: 20;
+        }
+        #n2-main {
+            font-size: 3em;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        /* 10作成の線 */
+        .connecting-line {
+            position: absolute;
+            height: 2px;
+            background-color: #00bfff;
+            top: 25px; 
+            z-index: 5;
+            opacity: 0.1; 
+        }
+
+        /* 計算式の配置 (Level 3 Step Area) */
+        #calc-step-area {
+            border: 1px solid #ccc;
+            padding: 15px;
+            border-radius: 10px;
+            background-color: #fff;
+            max-width: 350px;
+            margin: 20px auto;
+        }
+        .step-label {
+            text-align: left;
+            color: #ff4500;
+            font-weight: bold;
+            font-size: 1.2em;
+            margin-bottom: 10px;
+        }
+        
+        /* --- カードいちらんのスタイル追加 --- */
+        #card-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); 
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .card-slot {
+            border: 3px solid #ccc;
+            border-radius: 10px;
+            padding: 10px 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-around;
+            min-height: 120px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            background-color: #ffffff;
+            transition: border-color 0.3s;
+        }
+        /* レアリティごとの枠線色 */
+        .card-slot.normal { border-color: #3cb371; } 
+        .card-slot.rare { border-color: #1e90ff; }    
+        .card-slot.super-rare { border-color: #ff4500; } 
+
+        .rarity-tag {
+            font-size: 0.8em;
+            font-weight: bold;
+            padding: 2px 5px;
+            border-radius: 5px;
+            margin-bottom: 5px;
+            color: white;
+        }
+        /* レアリティごとのタグの背景色 */
+        .rarity-tag.normal { background-color: #3cb371; }
+        .rarity-tag.rare { background-color: #1e90ff; }
+        .rarity-tag.super-rare { background-color: #ff4500; }
+
+        .card-content {
+            font-size: 2.5em; /* 絵文字を大きく */
+            margin: 5px 0;
+        }
+        .card-name-tag {
+            font-size: 0.8em;
+            text-align: center;
+            word-break: break-word;
+            margin-top: 5px;
+            height: 30px; /* カード名表示用のスペース確保 */
+        }
+        /* --- カードいちらんのスタイル追加 終了 --- */
+
+    </style>
+</head>
+<body>
+
+<div id="home-screen" class="screen active">
+    <h2>たのしい さんすう ゲーム！</h2>
+    <div id="rank-display">
+        <p>いまの ランク: 
+            <span id="rank-badges-container" style="font-size: 1.5em; margin-right: 5px; display: inline-flex; align-items: center;"></span>
+            <span id="current-rank" style="font-size: 1.5em; color: #4b0082;">ひよこぐみ</span></p>
+        <p>もっている ポイント: <span id="total-points" style="font-size: 1.8em;">0</span></p>
+        <p>いままでの 累計ポイント: <span id="cumulative-points-display" style="font-size: 1.2em; color: #4682b4;">0</span></p>
+        <p id="next-rank-status">
+            <span id="next-rank-message">つぎの ランクまで: </span>
+            <span id="points-to-next-rank" style="font-size: 1.2em; color: #ff6347;">0</span>
+            <span id="points-unit"> ポイント</span>
+        </p>
+        </div>
+    
+    <button class="button level-button" onclick="startLevel(0)">レベル ０: かずの がくしゅう (1-10) 🖼️</button>
+    <button class="button level-button" onclick="startLevel(1)">レベル １: たしざん (くりあがりなし) ➕</button>
+    <button class="button level-button" onclick="startLevel(2)">レベル ２: ひきざん (くりさがりなし) ➖</button>
+    <button class="button level-button" onclick="startLevel(3)">レベル ３: たしざん (くりあがりあり) 🍒</button>
+    <button class="button level-button" onclick="startLevel(4)">レベル ４: ひきざん (くりさがりあり) 🍒</button>
+    
+    <button class="button level-button" style="background-color: #ff8c00;" onclick="startLevel(5)">レベル ５: くりあがりの たしざん 🧠</button>
+    <button class="button level-button" style="background-color: #8b0000;" onclick="startLevel(6)">レベル ６: くりさがりの ひきざん 🧠</button>
+    
+    <button class="button level-button" style="background-color: #a0522d;" onclick="startLevel(7)">ふくしゅうコース 💪</button>
+    
+    <button class="button" style="background-color: #ff1493; margin-top: 20px;" onclick="showScreen('gacha-screen')">ガチャを まわす (50ポイント)</button>
+    
+    <button class="button" style="background-color: #daa520; margin-top: 10px;" onclick="showScreen('card-screen')">カード いちらん</button>
+</div>
+
+<div id="game-screen" class="screen">
+    <button class="button" style="background-color: #6a5acd; float: right;" onclick="showScreen('home-screen')">ホームへ もどる</button>
+    <h2><span id="level-title">レベルX</span> の もんだい</h2>
+    <p id="current-points"></p>
+    
+    <div id="bonus-timer"></div>
+    <div id="question-area"></div>
+    
+    <div id="sakuranbo-area" style="display: none;">
+        <div id="sakuranbo-container">
+            </div>
+
+        <div id="mid-calc-area" style="display: none;">
+            <p style="font-size: 1.2em; font-weight: bold; margin-bottom: 15px;">とちゅうしき (ひきざん) :</p>
+            <div class="calc-input-row">
+                <span>10</span>
+                <span>－</span>
+                <span class="calc-input-field" id="mid-calc-input1" onclick="selectInputField('mid-calc-input1')">?</span>
+                <span>＝</span>
+                <span class="calc-placeholder" id="mid-calc-num2">?</span>
+            </div>
+            <div class="calc-input-row">
+                <span id="mid-calc-num3" class="calc-placeholder">?</span>
+                <span>＋</span>
+                <span class="calc-input-field" id="mid-calc-input4" onclick="selectInputField('mid-calc-input4')">?</span>
+                <span>＝</span>
+                <span class="calc-input-field" id="mid-calc-input5" onclick="selectInputField('mid-calc-input5')">?</span>
+            </div>
+        </div>
+
+        <div id="calc-step-area" style="display: none;">
+            <p class="step-label">**１. １０のまとまりを つくる**</p>
+            <div class="calc-input-row" style="justify-content: flex-start; margin-left: 20px;">
+                <span id="step1-num1">?</span>
+                <span>＋</span>
+                <span class="calc-input-field" id="saku-num1_linked" style="cursor: default; background-color: #eee;">?</span>
+                <span>＝</span>
+                <span style="color: #00bfff; border-bottom: none;">10</span>
+            </div>
+            <hr style="border-color: #eee; width: 100%;">
+            <p class="step-label">**２. のこりを たす**</p>
+            <div class="calc-input-row" style="justify-content: flex-start; margin-left: 20px;">
+                <span>10</span>
+                <span>＋</span>
+                <span class="calc-input-field" id="step2_part" style="cursor: default; background-color: #eee;">?</span>
+                <span>＝</span>
+                <span class="calc-input-field" id="final-answer" onclick="selectInputField('final-answer')" style="border-color: #ff4500;">?</span>
+            </div>
+        </div>
+        
+        <div id="sakuranbo-options">
+            </div>
+        <button class="button action confirm" style="background-color: #4caf50; width: 70%; margin-top: 20px;" onclick="checkSakuranboAnswer()">こたえ</button>
+    </div>
+    
+    <div id="keypad-area">
+        <div id="answer-display"></div>
+        <div id="keypad">
+            <button class="button keypad-button" onclick="inputAnswer(1)">１</button>
+            <button class="button keypad-button" onclick="inputAnswer(2)">２</button>
+            <button class="button keypad-button" onclick="inputAnswer(3)">３</button>
+            <button class="button keypad-button" onclick="inputAnswer(4)">４</button>
+            <button class="button keypad-button" onclick="inputAnswer(5)">５</button>
+            <button class="button keypad-button" onclick="inputAnswer(6)">６</button>
+            <button class="button keypad-button" onclick="inputAnswer(7)">７</button>
+            <button class="button keypad-button" onclick="inputAnswer(8)">８</button>
+            <button class="button keypad-button" onclick="inputAnswer(9)">９</button>
+            <button class="button keypad-button action" onclick="clearAnswer()">けす</button>
+            <button class="button keypad-button" onclick="inputAnswer(0)">０</button>
+            <button class="button keypad-button action confirm" id="check-answer-button" onclick="checkFinalAnswer()">こたえ</button>
+        </div>
+    </div>
+    
+    <div id="message-box"></div>
+</div>
+
+<div id="gacha-screen" class="screen">
+    <button class="button" style="background-color: #6a5acd; float: right;" onclick="showScreen('home-screen')">ホームへ もどる</button>
+    <h2>ガチャを まわそう！ 🎁</h2>
+    <p>いまの ポイント: <span id="gacha-points">0</span></p>
+    <p>ガチャ 1かい: **50ポイント**</p>
+    
+    <button id="gacha-button" class="button" onclick="spinGacha()">
+        ガチャを まわす！
+    </button>
+    
+    <div id="gacha-result"></div>
+    <p style="margin-top: 30px;">もっているカードは「カードいちらん」からみれるよ！</p>
+</div>
+
+<div id="card-screen" class="screen">
+    <button class="button" style="background-color: #6a5acd; float: right;" onclick="showScreen('home-screen')">ホームへ もどる</button>
+    <h2>カード いちらん 🖼️</h2>
+    <p id="card-count-info">あつめた カードを みてみよう！</p>
+    
+    <div id="card-list">
+        </div>
+</div>
+
+<script>
+    // ------------------------------------------------------------------
+    // 状態管理変数
+    // ------------------------------------------------------------------
+    let totalPoints = 0;
+    let cumulativePoints = 0; 
+    let currentLevel = 0;
+    let currentQuestion = {};
+    let currentAnswerInput = "";
+    let incorrectQuestions = [];
+    let isBonusStage = false;
+    let bonusTimerInterval;
+    const MAX_ANSWER_LENGTH = 2;
+    
+    let selectedInputField = null; 
+
+    // ▼▼▼ ランクアップに必要なポイント数とランク名 (変更なし) ▼▼▼
+    const RANK_THRESHOLDS = [0, 200, 400, 600, 1000, 2000, 3000, 4000, 5000, 10000];
+    const RANK_NAMES = ["ひよこぐみ", "うさぎぐみ", "りすぐみ", "きつねぐみ", "しかぐみ", "くまぐみ", "ライオンせんせい", "ユニコーンせんせい", "ドラゴンせんせい", "けいさんマスター"];
+    
+    // ランクアップ報酬の受取状況 (0:ひよこぐみは報酬なし)
+    let rankUpRewardsClaimed = [true, false, false, false, false, false, false, false, false, false]; 
+    // ▲▲▲ ランクアップに必要なポイント数とランク名 (変更なし) ▼▼▲
+
+    // ▼▼▼ ランクアップ報酬ポイント (ユーザーの新しい要望) ▼▼▼
+    // インデックス: 0:ひよこ, 1:うさぎ, 2:りす, 3:きつね, 4:しか, 5:くま, 6:ライオン, 7:ユニコーン, 8:ドラゴン, 9:マスター
+    const RANK_UP_REWARDS = [0, 50, 50, 50, 100, 100, 100, 100, 100, 1000]; 
+    // ▲▲▲ ランクアップ報酬ポイント (ユーザーの新しい要望) ▼▼▲
+
+    // ▼▼▼ ランク絵文字の定義 ▼▼▼
+    const RANK_EMOJIS = [
+        "🐣", "🐰", "🐿️", "🦊", "🦌", "🐻", "🦁", "🦄", "🐉", "Ⓜ️🦸🦸‍♀️Ⓜ️"
+    ];
+    // ▲▲▲ ランク絵文字の定義 ▼▼▲
+
+    const EMOJI_SETS = ["🍎", "🍊", "🍌", "🍇", "🍓", "🍍", "🥝", "🥥", "🍉", "🍒", "🍩", "🍕", "🍔", "🍟", "🍦", "🍭", "🍬", "🎈", "🎁"];
+    
+    let CARDS;
+    let acquiredCards;
+    
+    let sakuranboAnswers = { 
+        'saku-num1': null, 
+        'saku-num2': null, 
+        'final-answer': null, 
+        
+        // レベル3用: 計算ステップ 
+        'step1_part': null, 
+        'step2_part': null, 
+        
+        // レベル4用: 途中式
+        'mid-calc-input1': null, 
+        'mid-calc-input4': null,
+        'mid-calc-input5': null 
+    };
+
+    // ------------------------------------------------------------------
+    // カード・ポイント・画面遷移・問題生成・テンキー処理
+    // ------------------------------------------------------------------
+    function generateCards() {
+        const cards = [];
+        const rarities = [
+            { name: "げきレア", count: 5, colorClass: "super-rare", emojis: ["👑", "💎", "⭐", "🦄", "🐉"] },
+            { name: "レア", count: 20, colorClass: "rare", emojis: ["🐘", "🦒", "🦓", "🐒", "🐬", "🐅", "🦁", "🐼", "🦜", "🦢", "🦋", "🌷", "☀️", "🌙", "🌈", "🎈", "🎁", "🎉", "🎊", "💰"] },
+            { name: "ノーマル", count: 50, colorClass: "normal", emojis: ["🍎", "🍊", "🍌", "🍇", "🍓", "🍍", "🥝", "🥥", "🍉", "🍒", "🍩", "🍕", "🍔", "🍟", "🍦", "🍭", "🍬", "✏️", "✂️", "📘", "📐", "🖍️", "🎒", "⚽", "⚾", "🎾", "🏀", "🏐", "🏉", "🏓", "🏸", "🥅", "🏒", "🛹", "🛴", "🚴", "🚗", "🚌", "🚄", "🚂", "🚁", "🚢", "🏡", "🏠", "🏫", "🏥", "📮", "🌳"] }
+        ];
+
+        let id = 0;
+        rarities.forEach(r => {
+            let emojiIndex = 0;
+            for (let i = 0; i < r.count; i++) {
+                 let emoji1 = r.emojis[emojiIndex % r.emojis.length];
+                 let emoji2 = (r.count > r.emojis.length && i >= r.emojis.length) ? r.emojis[(emojiIndex + 1) % r.emojis.length] : '';
+                
+                 let cardName = emoji1 + (emoji2 ? emoji2 : "") + "のカード";
+
+                cards.push({
+                    id: id++,
+                    rarity: r.name,
+                    rarityClass: r.colorClass, 
+                    emoji: emoji1 + emoji2,
+                    name: cardName
+                });
+                emojiIndex++;
+            }
+        });
+        return cards;
+    }
+    
+    function initializeCards() {
+        CARDS = generateCards();
+        totalPoints = parseInt(localStorage.getItem('totalPoints') || '0', 10);
+        cumulativePoints = parseInt(localStorage.getItem('cumulativePoints') || '0', 10); 
+        
+        if (cumulativePoints < totalPoints) {
+            cumulativePoints = totalPoints > 0 ? totalPoints : 0;
+        }
+
+        let storedAcquiredCards = JSON.parse(localStorage.getItem('acquiredCards') || '[]');
+        if (storedAcquiredCards.length !== CARDS.length) {
+             acquiredCards = new Array(CARDS.length).fill(false);
+        } else {
+             acquiredCards = storedAcquiredCards;
+        }
+        
+        // ランクアップ報酬の受取状況をロード
+        let storedRewards = JSON.parse(localStorage.getItem('rankUpRewardsClaimed') || JSON.stringify(rankUpRewardsClaimed));
+        if (storedRewards.length === RANK_THRESHOLDS.length) {
+            rankUpRewardsClaimed = storedRewards;
+        }
+
+
+        document.getElementById('card-count-info').textContent = `あつめた カードを みてみよう！ (ぜんぶで ${CARDS.length}まい)`;
+    }
+
+    function saveGameData() { 
+        localStorage.setItem('totalPoints', totalPoints);
+        localStorage.setItem('cumulativePoints', cumulativePoints); 
+        localStorage.setItem('acquiredCards', JSON.stringify(acquiredCards));
+        localStorage.setItem('rankUpRewardsClaimed', JSON.stringify(rankUpRewardsClaimed));
+    }
+
+    /**
+     * 通常のガチャを回す関数。50ポイントを消費する。
+     */
+    function spinGacha() { 
+        if (totalPoints < 50) {
+            document.getElementById('gacha-result').textContent = "ポイントが たりないよ！ (50ポイント ひつよう)";
+            return;
+        }
+
+        // ポイント消費
+        addPoints(-50); 
+        document.getElementById('gacha-points').textContent = totalPoints;
+        
+        let pulledRarity;
+        
+        // レアリティ抽選 (通常ガチャロジック)
+        const rand = Math.random();
+        if (rand < 0.05) { 
+            pulledRarity = "げきレア";
+        } else if (rand < 0.25) { 
+            pulledRarity = "レア";
+        } else { 
+            pulledRarity = "ノーマル";
+        }
+        
+        const pulledCard = getRandomCardByRarity(pulledRarity);
+        
+        acquiredCards[pulledCard.id] = true;
+        saveGameData();
+        
+        const resultElement = document.getElementById('gacha-result');
+        let message = ""; // ランクアップ時のメッセージは削除
+        
+        resultElement.innerHTML = `${message}<span class="rarity-tag ${pulledCard.rarityClass}" style="position: static; margin-right: 5px;">${pulledCard.rarity}</span> の カードが でたよ！<br><span style="font-size: 3em;">${pulledCard.emoji}</span>「${pulledCard.name}」を ゲット！ 🎉`;
+        resultElement.classList.remove('normal', 'rare', 'super-rare');
+        resultElement.classList.add(pulledCard.rarityClass);
+        updateCardList();
+    }
+    
+    function getRandomCardByRarity(rarity) { 
+        const unacquiredFiltered = CARDS.filter((card, index) => card.rarity === rarity && !acquiredCards[index]);
+        if (unacquiredFiltered.length > 0) {
+            const index = Math.floor(Math.random() * unacquiredFiltered.length);
+            return unacquiredFiltered[index];
+        }
+        const filtered = CARDS.filter(card => card.rarity === rarity);
+        const index = Math.floor(Math.random() * filtered.length);
+        return filtered[index];
+    }
+    function updateCardList() { 
+        if (!CARDS || CARDS.length === 0) return;
+        
+        const list = document.getElementById('card-list');
+        list.innerHTML = '';
+        
+        CARDS.forEach((card, index) => {
+            const slot = document.createElement('div');
+            slot.className = `card-slot ${card.rarityClass}`;
+            
+            const rarityTag = `<span class="rarity-tag ${card.rarityClass}">${card.rarity}</span>`;
+            
+            if (acquiredCards[index]) {
+                const nameTag = `<span class="card-name-tag">${card.name}</span>`;
+                slot.innerHTML = `${rarityTag}<span class="card-content">${card.emoji}</span>${nameTag}`;
+                slot.style.borderStyle = "solid"; 
+            } else {
+                slot.innerHTML = `${rarityTag}<span class="card-content">?</span>`;
+                slot.style.borderStyle = "dashed"; 
+            }
+            list.appendChild(slot);
+        });
+    }
+
+    function updateRankDisplay() { 
+        let currentRankIndex = 0;
+        
+        // Determine current rank index based on cumulativePoints
+        for (let i = 0; i < RANK_THRESHOLDS.length; i++) {
+            if (cumulativePoints >= RANK_THRESHOLDS[i]) {
+                currentRankIndex = i;
+            }
+        }
+        
+        // ▼▼▼ ランクアップポイント報酬の判定と実行 (変更後) ▼▼▼
+        if (currentRankIndex > 0 && !rankUpRewardsClaimed[currentRankIndex]) {
+            const rewardPoints = RANK_UP_REWARDS[currentRankIndex];
+            const rankName = RANK_NAMES[currentRankIndex];
+
+            // 報酬受取済みに設定
+            rankUpRewardsClaimed[currentRankIndex] = true;
+            saveGameData(); 
+
+            // ポイント付与
+            addPoints(rewardPoints); 
+            
+            // ランクアップメッセージを表示
+            alert(`${rankName}に ランクアップ！ おめでとう！ 🎉\nごほうびとして ${rewardPoints}ポイントを ゲットしたよ！`);
+        }
+        // ▲▲▲ ランクアップポイント報酬の判定と実行 (変更後) ▼▼▲
+
+
+        // ▼▼▼ ランクバッジの更新 (過去のランクも表示) ▼▼▼
+        let allBadgesHtml = '';
+        const badgesContainer = document.getElementById('rank-badges-container');
+        
+        // ランク0から現在のランクまでバッジを追加
+        for (let i = 0; i <= currentRankIndex; i++) {
+            // 各バッジを小さな枠で囲む
+            allBadgesHtml += `<span style="margin: 0 2px; padding: 2px 4px; border: 1px solid #ccc; border-radius: 4px; background-color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">${RANK_EMOJIS[i]}</span>`;
+        }
+        badgesContainer.innerHTML = allBadgesHtml;
+        // ▲▲▲ ランクバッジの更新 (過去のランクも表示) ▼▼▲
+        
+        // Update Next Rank Information
+        const nextRankMessageEl = document.getElementById('next-rank-message');
+        const pointsToNextRankEl = document.getElementById('points-to-next-rank');
+        const pointsUnitEl = document.getElementById('points-unit');
+        
+        if (currentRankIndex < RANK_THRESHOLDS.length - 1) {
+            // Not yet max rank
+            const nextRankName = RANK_NAMES[currentRankIndex + 1];
+            const nextRankThreshold = RANK_THRESHOLDS[currentRankIndex + 1];
+            const pointsToNextRank = nextRankThreshold - cumulativePoints;
+            
+            nextRankMessageEl.textContent = `つぎのランク「${nextRankName}」まで: `;
+            pointsToNextRankEl.textContent = pointsToNextRank;
+            pointsToNextRankEl.style.display = 'inline';
+            pointsUnitEl.style.display = 'inline';
+        } else {
+            // Max rank
+            nextRankMessageEl.textContent = `${RANK_NAMES[currentRankIndex]}だよ！すごすぎる！ 🏆`;
+            pointsToNextRankEl.style.display = 'none';
+            pointsUnitEl.style.display = 'none';
+        }
+
+        // General updates
+        document.getElementById('current-rank').textContent = RANK_NAMES[currentRankIndex];
+        document.getElementById('total-points').textContent = totalPoints;
+        document.getElementById('cumulative-points-display').textContent = cumulativePoints; 
+    }
+    
+    function addPoints(points) { 
+        totalPoints += points;
+        if (points > 0) { 
+            cumulativePoints += points;
+        }
+        updateRankDisplay();
+        document.getElementById('current-points').textContent = `もっている ポイント: ${totalPoints}`;
+        saveGameData();
+    }
+
+    function generateQuestion(level) { 
+        let num1, num2, operator, answer;
+        
+        if (level === 0) {
+            num1 = Math.floor(Math.random() * 10) + 1;
+            const emoji = EMOJI_SETS[Math.floor(Math.random() * EMOJI_SETS.length)];
+            const questionText = emoji.repeat(num1);
+            operator = "はいくつ";
+            answer = num1;
+            return { question: `${questionText} ${operator}`, answer: answer, questionText: questionText };
+        } else if (level === 1) {
+            num1 = Math.floor(Math.random() * 8) + 1;
+            num2 = Math.floor(Math.random() * (9 - num1)) + 1; 
+            operator = "+";
+            answer = num1 + num2;
+        } else if (level === 2) {
+            num1 = Math.floor(Math.random() * 9) + 1;
+            num2 = Math.floor(Math.random() * num1) + 1; 
+            operator = "-";
+            answer = num1 - num2;
+        } else if (level === 3) {
+            // レベル3: くりあがりたしざん (さくらんぼ計算あり)
+            num1 = Math.floor(Math.random() * 9) + 1;
+            num2 = Math.floor(Math.random() * 9) + 1;
+            while (num1 + num2 <= 10) { 
+                num1 = Math.floor(Math.random() * 9) + 1;
+                num2 = Math.floor(Math.random() * 9) + 1;
+            }
+            operator = "+";
+            answer = num1 + num2;
+        } else if (level === 4) {
+            // レベル4: くりさがりひきざん (途中式あり)
+            num1 = Math.floor(Math.random() * 8) + 11;
+            num2 = Math.floor(Math.random() * 8) + 2;
+            while (num1 % 10 >= num2 || num1 - num2 >= 10) { 
+                num1 = Math.floor(Math.random() * 8) + 11;
+                num2 = Math.floor(Math.random() * 8) + 2;
+            }
+            operator = "-";
+            answer = num1 - num2;
+        } else if (level === 5) {
+            // ▼▼▼ レベル5: くりあがりたしざん (シンプル)
+            num1 = Math.floor(Math.random() * 9) + 1;
+            num2 = Math.floor(Math.random() * 9) + 1;
+            while (num1 + num2 <= 10) { 
+                num1 = Math.floor(Math.random() * 9) + 1;
+                num2 = Math.floor(Math.random() * 9) + 1;
+            }
+            operator = "+";
+            answer = num1 + num2;
+            // ▲▲▲ レベル5: くりあがりたしざん (シンプル)
+        } else if (level === 6) {
+            // ▼▼▼ レベル6: くりさがりひきざん (シンプル)
+            num1 = Math.floor(Math.random() * 8) + 11;
+            num2 = Math.floor(Math.random() * 8) + 2;
+            while (num1 % 10 >= num2 || num1 - num2 >= 10) { 
+                num1 = Math.floor(Math.random() * 8) + 11;
+                num2 = Math.floor(Math.random() * 8) + 2;
+            }
+            operator = "-";
+            answer = num1 - num2;
+            // ▲▲▲ レベル6: くりさがりひきざん (シンプル)
+        } else if (level === 7) { 
+            // ▼▼▼ レベル7: ふくしゅうコース
+            if (incorrectQuestions.length === 0) { return null; }
+            return incorrectQuestions[Math.floor(Math.random() * incorrectQuestions.length)];
+            // ▲▲▲ レベル7: ふくしゅうコース
+        }
+        
+        return { 
+            question: `${num1} ${operator} ${num2} = ?`, 
+            answer: answer,
+            num1: num1,
+            num2: num2,
+            operator: operator,
+            questionText: `${num1}${operator}${num2}`
+        };
+    }
+    function generateBonusQuestion() { 
+        let num1 = Math.floor(Math.random() * 9) + 1;
+        let num2 = 10 - num1;
+        let isReversed = Math.random() < 0.5;
+        let qNum1 = isReversed ? num2 : num1;
+        let qNum2 = isReversed ? num1 : num2;
+
+        return { 
+            question: `${qNum1} + ? = 10`, 
+            answer: qNum2,
+            questionText: `${qNum1}+?`
+        };
+    }
+    function showScreen(screenId) { 
+        document.querySelectorAll('.screen').forEach(screen => {
+            screen.classList.remove('active');
+        });
+        document.getElementById(screenId).classList.add('active');
+        
+        if (screenId === 'home-screen') {
+            updateRankDisplay();
+        }
+        if (screenId === 'gacha-screen') {
+            document.getElementById('gacha-points').textContent = totalPoints;
+            document.getElementById('gacha-result').textContent = "";
+        }
+        if (screenId === 'card-screen') {
+            updateCardList();
+        }
+    }
+    function startLevel(level) { 
+        currentLevel = level;
+        isBonusStage = false;
+        clearInterval(bonusTimerInterval);
+        
+        // 全入力状態のリセット
+        sakuranboAnswers = { 
+            'saku-num1': null, 'saku-num2': null, 'final-answer': null, 
+            'step1_part': null, 'step2_part': null,
+            'mid-calc-input1': null, 'mid-calc-input4': null, 'mid-calc-input5': null 
+        };
+        selectedInputField = null;
+        document.querySelectorAll('.cherry-circle, .calc-input-field').forEach(el => el.classList.remove('selected'));
+
+
+        // ▼▼▼ レベル名の更新 (かんたん削除) ▼▼▼
+        document.getElementById('level-title').textContent = 
+            level === 0 ? "レベル０ かずの がくしゅう" :
+            level === 1 ? "レベル１ たしざん (くりあがりなし)" :
+            level === 2 ? "レベル２ ひきざん (くりさがりなし)" :
+            level === 3 ? "レベル３ たしざん (くりあがりあり)" :
+            level === 4 ? "レベル４ ひきざん (くりさがりあり)" :
+            level === 5 ? "レベル５ くりあがりの たしざん" : // 変更
+            level === 6 ? "レベル６ くりさがりの ひきざん" : // 変更
+            "ふくしゅうコース"; // レベル7
+        // ▲▲▲ レベル名の更新 (かんたん削除) ▲▲▲
+
+        document.getElementById('bonus-timer').textContent = "";
+        document.getElementById('message-box').textContent = "";
+        
+        // レベル3 (さくらんぼ/途中式) または レベル4 (さくらんぼ/途中式)
+        const isSakuranbo = level === 3 || level === 4; 
+        document.getElementById('sakuranbo-area').style.display = isSakuranbo ? 'block' : 'none';
+        
+        // 途中式エリアの表示/非表示切り替え
+        document.getElementById('mid-calc-area').style.display = 'none'; 
+        document.getElementById('calc-step-area').style.display = 'none'; 
+        document.getElementById('sakuranbo-options').style.display = isSakuranbo ? 'grid' : 'none';
+        
+        // テンキーリセット
+        currentAnswerInput = "";
+        document.getElementById('answer-display').textContent = "";
+        
+        if (level === 7 && incorrectQuestions.length === 0) {
+            alert("まだ まちがえた もんだいが ないよ！");
+            showScreen('home-screen');
+            return;
+        }
+
+        showScreen('game-screen');
+        addPoints(0);
+        nextQuestion();
+    }
+    function nextQuestion() { 
+        if (isBonusStage) {
+            currentQuestion = generateBonusQuestion();
+            document.getElementById('question-area').textContent = currentQuestion.question;
+            document.getElementById('check-answer-button').onclick = checkBonusAnswer;
+            document.getElementById('keypad-area').style.display = 'block'; 
+        } else {
+            // ボーナスステージの判定はレベル0, 3, 4, 5, 6では発生させない（シンプル計算のみ）
+            if ((currentLevel === 1 || currentLevel === 2) && Math.random() < 0.20) { 
+                startBonusStage();
+                return;
+            }
+            
+            // レベル7 (復習コース)の時はボーナスステージを発生させない
+            if (currentLevel === 7 && currentQuestion === null) { 
+                alert("ふくしゅうコースの もんだいをぜんぶやったよ！ホームへ もどります。");
+                showScreen('home-screen');
+                return;
+            }
+
+            currentQuestion = generateQuestion(currentLevel);
+
+            if (currentQuestion === null) { 
+                alert("ふくしゅうコースの もんだいをぜんぶやったよ！ホームへ もどります。");
+                showScreen('home-screen');
+                return;
+            }
+
+            document.getElementById('question-area').textContent = currentQuestion.question;
+            
+            // レベル3 または レベル4 のみさくらんぼ計算UIを表示
+            if (currentLevel === 3 || currentLevel === 4) {
+                // 全入力状態のリセット
+                sakuranboAnswers = { 
+                    'saku-num1': null, 'saku-num2': null, 'final-answer': null, 
+                    'step1_part': null, 'step2_part': null,
+                    'mid-calc-input1': null, 'mid-calc-input4': null, 'mid-calc-input5': null 
+                };
+                selectedInputField = null;
+                document.querySelectorAll('.cherry-circle, .calc-input-field').forEach(el => el.classList.remove('selected'));
+
+                setupSakuranbo(currentQuestion);
+                setupSakuranboOptions();
+                document.getElementById('keypad-area').style.display = 'none'; 
+            } else {
+                // レベル0, 1, 2, 5, 6, 7はテンキー入力
+                document.getElementById('check-answer-button').onclick = checkFinalAnswer;
+                document.getElementById('keypad-area').style.display = 'block'; 
+            }
+        }
+        
+        // 入力リセット
+        currentAnswerInput = "";
+        document.getElementById('answer-display').textContent = "";
+        selectedInputField = null;
+    }
+    function startBonusStage() { 
+        const originalLevel = currentLevel; 
+        isBonusStage = true;
+        let timeLeft = 10;
+        document.getElementById('level-title').textContent = "ボーナスステージ！ 10を つくろう！";
+        const timerElement = document.getElementById('bonus-timer');
+        timerElement.textContent = `のこりじかん: ${timeLeft}びょう`;
+        timerElement.classList.remove('timer-red');
+        let correctCount = 0;
+        
+        document.getElementById('sakuranbo-area').style.display = 'none';
+        document.getElementById('keypad-area').style.display = 'block';
+
+        window.checkBonusAnswer = () => {
+            const userAnswer = parseInt(currentAnswerInput, 10);
+            const messageElement = document.getElementById('message-box');
+            if (userAnswer === currentQuestion.answer) {
+                correctCount += 10;
+                messageElement.textContent = `せいかい！ (ボーナスポイント ${correctCount}ポイント)`;
+                currentAnswerInput = "";
+                document.getElementById('answer-display').textContent = "";
+                nextQuestion();
+            } else {
+                messageElement.textContent = "ちがうよ！ がんばれ！";
+                currentAnswerInput = "";
+                document.getElementById('answer-display').textContent = "";
+            }
+        };
+
+        bonusTimerInterval = setInterval(() => {
+            timeLeft--;
+            timerElement.textContent = `のこりじかん: ${timeLeft}びょう`;
+            if (timeLeft <= 3) { timerElement.classList.add('timer-red'); }
+            if (timeLeft <= 0) {
+                clearInterval(bonusTimerInterval);
+                timerElement.textContent = "じかんぎれ！";
+                if (correctCount > 0) {
+                    addPoints(correctCount);
+                    document.getElementById('message-box').textContent = `ボーナスステージ おわり！ ${correctCount}ポイント ゲット！`;
+                } else {
+                    document.getElementById('message-box').textContent = "ざんねん！ もういちど がんばろう！";
+                }
+                setTimeout(() => { endBonusStage(originalLevel); }, 2000);
+            }
+        }, 1000);
+        
+        document.getElementById('check-answer-button').onclick = window.checkBonusAnswer;
+        nextQuestion();
+    }
+    function endBonusStage(originalLevel) { 
+        isBonusStage = false;
+        clearInterval(bonusTimerInterval);
+        document.getElementById('bonus-timer').textContent = "";
+        
+        startLevel(originalLevel);
+    }
+    function inputAnswer(num) { 
+        const answerDisplay = document.getElementById('answer-display');
+        
+        if (currentAnswerInput.length < MAX_ANSWER_LENGTH) {
+            currentAnswerInput += num.toString();
+            answerDisplay.textContent = currentAnswerInput;
+        }
+    }
+    function clearAnswer() { 
+        const answerDisplay = document.getElementById('answer-display');
+        currentAnswerInput = currentAnswerInput.slice(0, -1);
+        answerDisplay.textContent = currentAnswerInput;
+    }
+    function checkFinalAnswer() { 
+        if (typeof window.checkBonusAnswer === 'function' && isBonusStage) {
+            window.checkBonusAnswer();
+            return;
+        }
+        
+        const userAnswer = parseInt(currentAnswerInput, 10);
+        const messageElement = document.getElementById('message-box');
+        
+        if (isNaN(userAnswer)) {
+            messageElement.textContent = 'すうじを いれてね！';
+            messageElement.className = 'incorrect';
+            return;
+        }
+        
+        if (userAnswer === currentQuestion.answer) {
+            messageElement.textContent = 'せいかい！ すごいね！ 🎉';
+            messageElement.className = 'correct';
+            
+            // ▼▼▼ 獲得ポイントの変更 ▼▼▼
+            let points;
+            if (currentLevel === 7) {
+                points = 10; // ふくしゅうもんだい: 10ポイント
+            } else if (currentLevel === 5 || currentLevel === 6) {
+                points = 5;  // レベル5, 6: 5ポイント
+            } else {
+                points = 1;  // レベル0, 1, 2: 1ポイント
+            }
+            addPoints(points);
+            // ▲▲▲ 獲得ポイントの変更 ▲▲▲
+            
+            if (currentLevel === 7) {
+                const index = incorrectQuestions.findIndex(q => q.questionText === currentQuestion.questionText);
+                if (index > -1) { incorrectQuestions.splice(index, 1); }
+            }
+            
+            setTimeout(nextQuestion, 1500);
+        } else {
+            messageElement.textContent = 'ざんねん... ちがうよ。もういちどがんばろう！ 😥';
+            messageElement.className = 'incorrect';
+            
+            // レベル7（復習）以外の場合、間違えた問題を記録
+            if (currentLevel !== 7) {
+                const exists = incorrectQuestions.some(q => q.questionText === currentQuestion.questionText);
+                if (!exists) { incorrectQuestions.push(currentQuestion); }
+            }
+        }
+        currentAnswerInput = "";
+        document.getElementById('answer-display').textContent = "";
+    }
+
+
+    // ------------------------------------------------------------------
+    // さくらんぼ計算と途中式の処理 (レベル3, 4)
+    // ------------------------------------------------------------------
+    
+    function selectInputField(id) {
+        document.querySelectorAll('.cherry-circle, .calc-input-field').forEach(el => el.classList.remove('selected'));
+        
+        selectedInputField = id;
+        document.getElementById(id).classList.add('selected');
+        document.getElementById('message-box').textContent = 'したの すうじを えらんでね！';
+    }
+    
+    function fillInputFieldByOption(val) {
+        if (!selectedInputField) {
+            document.getElementById('message-box').textContent = 'まず、こたえを いれる ばしょを えらんでね！';
+            return;
+        }
+        
+        const targetEl = document.getElementById(selectedInputField);
+        
+        targetEl.textContent = val;
+        sakuranboAnswers[selectedInputField] = val;
+        
+        // レベル3 同期処理
+        if (currentLevel === 3) {
+            // さくらんぼに入力があった場合、計算ステップの関連箇所を自動更新
+            if (selectedInputField === 'saku-num1') {
+                document.getElementById('saku-num1_linked').textContent = val;
+            } 
+            if (selectedInputField === 'saku-num2') {
+                document.getElementById('step2_part').textContent = val;
+            }
+            
+            updateMidCalcDisplay(currentQuestion);
+
+        } else if (currentLevel === 4) {
+            // レベル4 同期処理
+            if (selectedInputField === 'saku-num1') {
+                const linkedEl = document.getElementById('saku-num1_linked');
+                if (linkedEl) {
+                    linkedEl.textContent = val;
+                }
+            } 
+             updateMidCalcDisplay(currentQuestion);
+        }
+        
+        targetEl.classList.remove('selected');
+        selectedInputField = null;
+        document.getElementById('message-box').textContent = 'つぎの ばしょを えらんでね！';
+    }
+
+    function setupSakuranboOptions() {
+        const optionsArea = document.getElementById('sakuranbo-options');
+        optionsArea.innerHTML = ''; 
+
+        // 0から18までのボタンを作成
+        for (let i = 0; i <= 18; i++) {
+            const button = document.createElement('button');
+            button.className = 'button option-button';
+            button.textContent = i;
+            button.onclick = () => fillInputFieldByOption(i); 
+            optionsArea.appendChild(button);
+        }
+    }
+
+
+    function setupSakuranbo(q) {
+        const container = document.getElementById('sakuranbo-container');
+        container.innerHTML = "";
+        
+        // 全リセット
+        sakuranboAnswers = { 
+            'saku-num1': null, 'saku-num2': null, 'final-answer': null, 
+            'step1_part': null, 'step2_part': null,
+            'mid-calc-input1': null, 'mid-calc-input4': null, 'mid-calc-input5': null 
+        };
+        selectedInputField = null;
+        
+        // 途中式UIのリセット
+        document.getElementById('mid-calc-area').style.display = 'none'; 
+        document.getElementById('calc-step-area').style.display = 'none'; 
+        document.querySelectorAll('#mid-calc-area span, #calc-step-area span').forEach(el => {
+            if (el.id && (el.id.startsWith('saku-num') || el.id.startsWith('step') || el.id.startsWith('final-answer') || el.id.startsWith('mid-calc-input'))) {
+                 el.textContent = '?';
+                 el.classList.remove('selected');
+            } else if (el.id.startsWith('mid-calc-num')) {
+                 el.textContent = '?';
+            }
+        });
+
+
+        let html = '';
+        if (q.operator === '+') { 
+            // **レベル3のUI**
+            
+            document.getElementById('calc-step-area').style.display = 'block'; 
+            
+            html = `
+                <div id="ten-group-wrapper">
+                    <div id="n1-container">${q.num1}</div>
+                    <span style="font-size: 3em; font-weight: bold; margin: 0 10px; z-index: 20;">＋</span>
+                    
+                    <div id="n2-group">
+                        <div id="n2-main">${q.num2}</div>
+                        <div class="cherry-sub-group-wrapper" style="border-top: none; padding-top: 0; transform: none; margin-top: 5px;">
+                            <div style="position: absolute; top: 0px; left: 50%; width: 2px; height: 10px; background-color: #333; transform: translateX(-50%);"></div>
+                            
+                            <div class="cherry-circle calc-input-field" id="saku-num1" onclick="selectInputField('saku-num1')" style="border-color: #3cb371; margin-right: 15px; margin-top: 10px;">?</div>
+                            <div class="cherry-circle calc-input-field" id="saku-num2" onclick="selectInputField('saku-num2')" style="border-color: #3cb371; margin-top: 10px;">?</div>
+                        </div>
+                    </div>
+                    
+                    <div class="ten-box"></div>
+
+                    </div>
+            `;
+
+            // 計算ステップの初期化
+            document.getElementById('step1-num1').textContent = q.num1;
+            
+        } else { 
+            // レベル4: 繰り下がりのひきざん (既存のUIを維持)
+            
+            document.getElementById('mid-calc-area').style.display = 'flex'; 
+            
+            html = `
+                <div class="sakuranbo-row">
+                    <div class="cherry-group">
+                        <div class="cherry-circle">${q.num1}</div>
+                         <div class="cherry-sub-group-wrapper">
+                            <div class="cherry-circle calc-input-field" id="saku-num1" onclick="selectInputField('saku-num1')" style="border-color: #3cb371;">?</div>
+                            <div class="cherry-circle calc-input-field" id="saku-num2" onclick="selectInputField('saku-num2')" style="border-color: #3cb371; margin-left: 10px;">?</div>
+                         </div>
+                    </div>
+                    <span style="font-size: 2em; margin: 0 10px;">－</span>
+                    <div class="cherry-group">
+                        <div class="cherry-circle">${q.num2}</div>
+                    </div>
+                </div>
+                <div class="sakuranbo-row" style="margin-top: 30px;">
+                    <p style="font-size: 2em; margin: 0;">こたえは... 
+                        <span class="cherry-circle final calc-input-field" id="final-answer" onclick="selectInputField('final-answer')" style="border-color: #ff4500;">?</span>
+                    </p>
+                </div>
+            `;
+            
+            updateMidCalcDisplay(q); 
+        }
+
+        container.innerHTML = html;
+        document.getElementById('message-box').textContent = 'どこに こたえを いれるか えらんでね！';
+    }
+
+    function updateMidCalcDisplay(q) {
+        if (currentLevel === 3) {
+            const num1 = q.num1;
+            const num2 = q.num2;
+            const neededForTen = 10 - num1;
+            const remaining = num2 - neededForTen;
+
+            // Step 1: 10のまとまり (saku-num1_linked は saku-num1 と連動)
+            const saku1Val = sakuranboAnswers['saku-num1'];
+            if (saku1Val !== null) {
+                document.getElementById('saku-num1_linked').textContent = saku1Val;
+            }
+
+            // Step 2: のこりをたす (step2_part は saku-num2 と連動)
+            const saku2Val = sakuranboAnswers['saku-num2'];
+            if (saku2Val !== null) {
+                document.getElementById('step2_part').textContent = saku2Val;
+            }
+
+        } else if (currentLevel === 4) {
+            const num1 = currentQuestion.num1;
+            const num2 = currentQuestion.num2;
+            const num1_one = num1 - 10;
+            const result1 = 10 - num2;
+            const correctMidFinal = result1 + num1_one; 
+
+            const midCalc1Val = sakuranboAnswers['mid-calc-input1'];
+
+            // 1. 10 - ? = ? の行
+            document.getElementById('mid-calc-num2').textContent = '?';
+            if (midCalc1Val === num2) { 
+                document.getElementById('mid-calc-num2').textContent = result1;
+            }
+            
+            // 2. ? + ? = ? の行
+            const midCalcNum2Text = document.getElementById('mid-calc-num2').textContent;
+            const midCalcNum3El = document.getElementById('mid-calc-num3');
+            
+            midCalcNum3El.textContent = midCalcNum2Text;
+        }
+    }
+
+
+    function checkSakuranboAnswer() {
+        const messageElement = document.getElementById('message-box');
+        
+        let requiredFields;
+        if (currentLevel === 3) {
+            requiredFields = ['saku-num1', 'saku-num2', 'final-answer']; 
+        } else { 
+            requiredFields = ['saku-num1', 'saku-num2', 'final-answer', 'mid-calc-input1', 'mid-calc-input4', 'mid-calc-input5'];
+        }
+        
+        let isComplete = requiredFields.every(field => sakuranboAnswers[field] !== null);
+
+        if (!isComplete) {
+            messageElement.textContent = 'わかれている ところと こたえを ぜんぶ いれてね！';
+            messageElement.className = 'incorrect';
+            return;
+        }
+
+        const finalAnswer = sakuranboAnswers['final-answer'];
+        let isCorrect = (finalAnswer === currentQuestion.answer);
+        
+        // さくらんぼと途中式の整合性チェック
+        if (currentLevel === 3) {
+            const num1 = currentQuestion.num1;
+            const num2 = currentQuestion.num2;
+            const neededForTen = 10 - num1; 
+            const remaining = num2 - neededForTen; 
+            
+            const saku1 = sakuranboAnswers['saku-num1'];
+            const saku2 = sakuranboAnswers['saku-num2'];
+            
+            const correctSaku = (saku1 === neededForTen && saku2 === remaining);
+            
+            if (!correctSaku) {
+                isCorrect = false;
+            }
+        }
+        
+        if (currentLevel === 4) {
+            const num1 = currentQuestion.num1;
+            const num2 = currentQuestion.num2;
+            const num1_one = num1 - 10;
+            const result1 = 10 - num2;
+            const correctMidFinal = result1 + num1_one; 
+
+            const saku1 = sakuranboAnswers['saku-num1'];
+            const saku2 = sakuranboAnswers['saku-num2'];
+            const correctSaku = (saku1 === 10 && saku2 === num1_one) || (saku2 === 10 && saku1 === num1_one);
+
+            const midCalc1 = sakuranboAnswers['mid-calc-input1'];
+            const midCalc4 = sakuranboAnswers['mid-calc-input4'];
+            const midCalc5 = sakuranboAnswers['mid-calc-input5'];
+            
+            const correctMidCalc = (
+                midCalc1 === num2 && 
+                document.getElementById('mid-calc-num3').textContent === result1.toString() &&
+                midCalc4 === num1_one && 
+                midCalc5 === correctMidFinal
+            );
+            
+            if (!correctSaku || !correctMidCalc || finalAnswer !== correctMidFinal) {
+                isCorrect = false;
+            }
+        }
+        
+        if (isCorrect) {
+            messageElement.textContent = 'せいかい！ すごいね！ 🎉';
+            messageElement.className = 'correct';
+            // ▼▼▼ 獲得ポイントの変更 (レベル3, 4: 3ポイント) ▼▼▼
+            addPoints(3); 
+            // ▲▲▲ 獲得ポイントの変更 ▲▲▲
+            setTimeout(nextQuestion, 2000);
+        } else {
+            messageElement.textContent = `ざんねん... ちがうよ。もういちどがんばろう！ 😥`;
+            messageElement.className = 'incorrect';
+
+            const exists = incorrectQuestions.some(q => q.questionText === currentQuestion.questionText);
+            if (!exists) {
+                incorrectQuestions.push(currentQuestion);
+            }
+            
+            // 間違った場合、入力値をリセット
+            setupSakuranbo(currentQuestion);
+            setupSakuranboOptions(); 
+        }
+    }
+
+
+    // ------------------------------------------------------------------
+    // 初期化と起動 
+    // ------------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', () => {
+        initializeCards();
+        showScreen('home-screen');
+        updateRankDisplay();
+    });
+</script>
+
+</body>
+</html>
